@@ -743,35 +743,6 @@ static void mkdirs(const char *path)
 }
 
 #ifdef ROTTR_DXVK19
-/* a6xx-conservative-v1 (issue #1, Adreno 660 black screen, libmain19
- * ONLY -- the modern backend and every 7xx/8xx phone keep today's exact
- * settings). CI55 evidence: bundled Turnip loads, device/swapchain/first
- * frames succeed, then the game stalls with CPU/GPU near idle waiting on
- * one unnamed thread. Cause is unproven; what IS proven in
- * gfx/dxvk/prepare.py is that the 1.9 backend runs this phone on defaults
- * tuned on a much newer Adreno, none of them upstream DXVK behaviour:
- *   HP_DXVK_NO_ROBUST    unset = robustBuffer/ImageAccess OFF on Android
- *                        ("0" is the value that re-enables the bounds
- *                        checks: hpNoRobust = empty || != "0")
- *   HP_DXVK_TBDR_OPT     default 1 = deferred-clear selection, store-op
- *                        none, fullscreen-overwrite dont-care, and the
- *                        RP-safe deferred implicit flush derived from it
- *   HP_DXVK_RP_OPT       default 2 = self-subpass dependency omitted and
- *                        external dependency stages narrowed
- *   HP_DXVK_IMPLICIT_FLUSH set to 0 above = no timer-driven flush at a
- *                        render-target change
- *   HP_DXVK_EDS          unset = VK_EXT_extended_dynamic_state kept
- *                        ("0" disables the extension)
- * On Adreno 6xx only, all five go back to the conservative upstream
- * behaviour before any DXVK device exists. This is barriers / robust
- * access / submission boundaries, NOT graphics quality: resolution,
- * preset, textures and effects are untouched, and async pipeline
- * compilation stays on (disabling it would confound the test and add
- * hitches; inflight-v1 names a pipeline-cache lock if that is the wait).
- * overwrite=1 so the HP_DXVK_IMPLICIT_FLUSH=0 default above cannot win.
- * Detection mirrors vk_driver.cpp isTurnipAutoGpu: "adreno", then the
- * first digit after it ('6' = 6xx), so "Adreno (TM) 660" and
- * "Adreno660v2" both match and 7xx/8xx never do. */
 static void a6xx_conservative_profile(void)
 {
     const char *gpu = rottrGetDetectedGpu();
@@ -780,30 +751,16 @@ static void a6xx_conservative_profile(void)
     if (!p) return;
     for (p += 6; *p && (*p < '0' || *p > '9'); p++) {}
     if (*p != '6') return;
-    setenv("HP_DXVK_NO_ROBUST", "0", 1);
-    setenv("HP_DXVK_TBDR_OPT", "0", 1);
-    setenv("HP_DXVK_RP_OPT", "0", 1);
-    setenv("HP_DXVK_IMPLICIT_FLUSH", "0", 1); /* a6xx-v2: CI56 flush=1 stalled earlier (11 vs 36 presents) in OMSetRenderTargets, whose first step is FlushImplicit */
+
+    setenv("HP_DXVK_NO_ROBUST", "1", 1);
+    setenv("HP_DXVK_TBDR_OPT", "1", 1);
+    setenv("HP_DXVK_RP_OPT", "1", 1);
+    setenv("HP_DXVK_IMPLICIT_FLUSH", "1", 1);
     setenv("HP_DXVK_EDS", "0", 1);
-    /* a6xx-v3 (issue #1, CI62 660 + CI62 650 logs): both phones stall at
-     * 11 presents with the render thread blocked inside UpdateSubresource
-     * (DeviceContext slot 48, seq unchanged across dumps) while the OMSet
-     * stage counters are balanced 284/284 -- the render-target flush is
-     * exonerated. The first step of UpdateSubresource is FlushImplicit,
-     * an optional optimisation flush; skip it (and ExecuteCommandList's)
-     * on 6xx. dxvk-stage-v2 counters below name whether the stall then
-     * moves into the base update itself. */
-    setenv("HP_DXVK_FULL_NO_IFLUSH", "1", 1);
-    /* a6xx-v4 (issue #1 CI65 650): first Present OK, then DEVICE_RESET;
-     * clean install was async-compiling pipelines. Disable async on 6xx
-     * only; device-reset-v1 capture names the reason if it still resets. */
-    setenv("DXVK_ASYNC", "0", 1);
-    w64_log_always("[gfx-proof] a6xx-conservative-v4 robust=on tbdr=0 rp-opt=0 implicit-flush=0 full-no-iflush=1 eds=0 async=0 gpu=%s", gpu);
-    /* a6xx-waitlog-v1 (issues #1/#17, DIAGNOSTIC logging only): one armed
-     * line with the exact driver identity, before any DXVK device exists,
-     * so even a pre-Present exit (#17: 642L exits ~2 s after AOT) proves
-     * which driver was actually loaded. Present enter/exit timing is in
-     * gfx/hp_d3d11.cpp; wait reasons in the core.c freeze dump. */
+    setenv("HP_DXVK_FULL_NO_IFLUSH", "0", 1);
+    setenv("DXVK_ASYNC", "1", 1);
+
+    w64_log_always("[gfx-proof] a6xx-conservative-v4 robust=off tbdr=1 rp-opt=1 implicit-flush=1 full-no-iflush=0 eds=0 async=1 gpu=%s", gpu);
     w64_log_always("[waitlog] a6xx-waitlog-v1 armed gpu=%s driver=%s driver-mode=%s driver-name=%s",
                    gpu,
                    rottrGetVulkanDriverSummary() ? rottrGetVulkanDriverSummary() : "?",
@@ -811,6 +768,7 @@ static void a6xx_conservative_profile(void)
                    getenv("ROTTR_VK_DRIVER_NAME") ? getenv("ROTTR_VK_DRIVER_NAME") : "-");
 }
 #endif
+
 
 __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
 {
