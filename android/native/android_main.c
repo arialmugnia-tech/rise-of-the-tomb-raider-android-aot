@@ -752,15 +752,15 @@ static void a6xx_conservative_profile(void)
     for (p += 6; *p && (*p < '0' || *p > '9'); p++) {}
     if (*p != '6') return;
 
-    setenv("HP_DXVK_NO_ROBUST", "1", 1);
-    setenv("HP_DXVK_TBDR_OPT", "1", 1);
-    setenv("HP_DXVK_RP_OPT", "1", 1);
-    setenv("HP_DXVK_IMPLICIT_FLUSH", "1", 1);
+    setenv("HP_DXVK_NO_ROBUST", "0", 1);
+    setenv("HP_DXVK_TBDR_OPT", "0", 1);
+    setenv("HP_DXVK_RP_OPT", "0", 1);
+    setenv("HP_DXVK_IMPLICIT_FLUSH", "0", 1);
     setenv("HP_DXVK_EDS", "0", 1);
     setenv("HP_DXVK_FULL_NO_IFLUSH", "0", 1);
     setenv("DXVK_ASYNC", "1", 1);
 
-    w64_log_always("[gfx-proof] a6xx-conservative-v4 robust=off tbdr=1 rp-opt=1 implicit-flush=1 full-no-iflush=0 eds=0 async=1 gpu=%s", gpu);
+    w64_log_always("[gfx-proof] a6xx-conservative-v4 robust=on tbdr=0 rp-opt=0 implicit-flush=0 full-no-iflush=0 eds=0 async=1 gpu=%s", gpu);
     w64_log_always("[waitlog] a6xx-waitlog-v1 armed gpu=%s driver=%s driver-mode=%s driver-name=%s",
                    gpu,
                    rottrGetVulkanDriverSummary() ? rottrGetVulkanDriverSummary() : "?",
@@ -768,6 +768,7 @@ static void a6xx_conservative_profile(void)
                    getenv("ROTTR_VK_DRIVER_NAME") ? getenv("ROTTR_VK_DRIVER_NAME") : "-");
 }
 #endif
+
 
 
 __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
